@@ -1,0 +1,5 @@
+
+# Ignore knowledge store and virtual environment folders
+knowledge-store/
+venv/
+.chroma/

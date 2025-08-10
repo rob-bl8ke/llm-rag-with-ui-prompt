@@ -1,0 +1,25 @@
+# core
+langchain==0.2.14
+langchain-community==0.2.12
+langchain-ollama==0.1.1
+langchain-text-splitters==0.2.2
+
+# vector db
+chromadb==0.5.5
+
+# loaders
+pypdf>=4,<5
+
+# OPTIONAL: 'unstructured' is powerful but heavy on Windows due to native deps.
+# If you want it later:
+# unstructured[all-docs]==0.15.13
+
+# embeddings via Ollama
+ollama>=0.1.0
+
+# OPTIONALS you listed (comment out until you actually use them)
+# pdfplumber
+# fastembed
+# sentence-transformers
+# pikepdf
+# elevenlabs
