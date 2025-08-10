@@ -1,6 +1,11 @@
+Here’s your updated README, keeping the same concise style and structure but reflecting the recent **multi-PDF**, **deduplication**, and **CLI** changes:
+
+---
+
 # Local RAG with Ollama + LangChain + Chroma
 
-A minimal Retrieval-Augmented Generation (RAG) pipeline that loads PDF documents, indexes them into a Chroma vector store with Ollama embeddings, and answers questions using a local LLM (e.g., `llama3.2`) via LangChain.
+A minimal Retrieval-Augmented Generation (RAG) pipeline that loads one or more PDF documents, indexes them into a Chroma vector store with Ollama embeddings, and answers questions using a local LLM (e.g., `llama3.2`) via LangChain.
+Supports safe re-runs without duplicate chunks, targeted reindexing, and full rebuilds via CLI options.
 
 ---
 
@@ -24,10 +29,20 @@ A minimal Retrieval-Augmented Generation (RAG) pipeline that loads PDF documents
    ollama pull nomic-embed-text
    ```
 
-3. **Run the script**
+3. **Run the script** (examples)
 
    ```powershell
-   python .\iconix.py
+   # Index specific PDFs and ask a question
+   python .\iconix.py --docs .\knowledge-store\Iconix-01.pdf .\knowledge-store\PlantUml-01.pdf --ask "What is a robustness diagram?"
+
+   # Use a wildcard for all PDFs
+   python .\iconix.py --docs ".\knowledge-store\*.pdf" --ask "Summarize PlantUML"
+
+   # Reindex a specific file after changes
+   python .\iconix.py --reindex .\knowledge-store\PlantUml-01.pdf --docs .\knowledge-store\PlantUml-01.pdf --ask "Key sequence diagram notations?"
+
+   # Full rebuild from scratch
+   python .\iconix.py --rebuild --docs ".\knowledge-store\*.pdf" --ask "Can you give me an example in PlantUML depicting some customer CRUD operations?"
    ```
 
 ---
@@ -69,7 +84,8 @@ This script:
 ### Applicable Chroma config settings
 
 * Set `persist_directory` when creating `Chroma` to enable automatic persistence.
-* Manual `.persist()` is no longer needed in Chroma `0.4.x+`.
+* Use stable IDs to avoid re-embedding unchanged chunks.
+* Purge specific documents before re-ingesting with `--reindex`.
 
 ### Logging levels
 
@@ -86,12 +102,10 @@ logging.getLogger("langchain").setLevel(logging.WARNING)
 
 ## Areas for Improvement
 
-* **Citations**: Include source document references in responses.
+* **Citations**: Include file and page references in responses.
 * **Retriever tuning**: Experiment with higher `k` values or rerankers for improved context quality.
-* **Prompt refinement**: Adjust multi-query prompt to remove numbering/preamble for cleaner retrieval queries.
-* **CLI tooling**: Add a separate `query.py` to allow multiple queries without re-ingesting documents.
+* **Prompt refinement**: Adjust multi-query prompt for different retrieval behaviors.
+* **Batch querying**: Add a `query.py` to allow multiple interactive queries without re-ingesting.
 * **Loader flexibility**: Switch between `PyPDFLoader` (lightweight) and `UnstructuredPDFLoader` (rich parsing) as needed.
 
----
 
-Do you want me to also give you a **multi-query prompt refinement snippet** here so your retrieval output in logs is cleaner for the README’s example run? That would make the example output in the README much nicer.

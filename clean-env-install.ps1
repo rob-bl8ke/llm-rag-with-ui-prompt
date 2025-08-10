@@ -5,6 +5,9 @@ deactivate
 # Delete the venv folder entirely
 Remove-Item -Recurse -Force venv
 
+# Delete the .chroma folder entirely
+Remove-Item -Recurse -Force .chroma
+
 # Recreate it
 python -m venv venv
 
