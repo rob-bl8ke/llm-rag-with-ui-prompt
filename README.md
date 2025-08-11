@@ -1,11 +1,23 @@
-Here’s your updated README, keeping the same concise style and structure but reflecting the recent **multi-PDF**, **deduplication**, and **CLI** changes:
+# Local RAG with Ollama + LangChain + Chroma + Gradio UI
+
+A minimal Retrieval-Augmented Generation (RAG) pipeline that:
+
+* Loads one or more PDF documents
+* Indexes them into a Chroma vector store using Ollama embeddings
+* Answers questions using a local LLM (e.g., `llama3.2`) via LangChain
+* Supports **CLI mode** and **interactive Gradio UI mode**
+* Avoids duplicate chunks on re-runs
+* Supports targeted reindexing and full rebuilds
 
 ---
 
-# Local RAG with Ollama + LangChain + Chroma
+## Dependencies
 
-A minimal Retrieval-Augmented Generation (RAG) pipeline that loads one or more PDF documents, indexes them into a Chroma vector store with Ollama embeddings, and answers questions using a local LLM (e.g., `llama3.2`) via LangChain.
-Supports safe re-runs without duplicate chunks, targeted reindexing, and full rebuilds via CLI options.
+All dependencies are in your `requirements.txt`. Install them after activating your virtual environment:
+
+```powershell
+pip install -r requirements.txt
+```
 
 ---
 
@@ -13,12 +25,17 @@ Supports safe re-runs without duplicate chunks, targeted reindexing, and full re
 
 1. **Create and activate the virtual environment**
 
-   ```powershell
-   python -m venv venv
-   venv\Scripts\activate
-   python -m pip install --upgrade pip
-   pip install -r requirements.txt
-   ```
+```powershell
+python -m venv venv
+venv\Scripts\activate
+```
+
+All dependencies are in your `requirements.txt`. Install them after activating your virtual environment:
+
+```powershell
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
 
 2. **Ensure Ollama is installed and running**
 
@@ -29,21 +46,37 @@ Supports safe re-runs without duplicate chunks, targeted reindexing, and full re
    ollama pull nomic-embed-text
    ```
 
-3. **Run the script** (examples)
+---
 
-   ```powershell
-   # Index specific PDFs and ask a question
-   python .\iconix.py --docs .\knowledge-store\Iconix-01.pdf .\knowledge-store\PlantUml-01.pdf --ask "What is a robustness diagram?"
+## Running the script
 
-   # Use a wildcard for all PDFs
-   python .\iconix.py --docs ".\knowledge-store\*.pdf" --ask "Summarize PlantUML"
+### CLI Mode (original behavior)
 
-   # Reindex a specific file after changes
-   python .\iconix.py --reindex .\knowledge-store\PlantUml-01.pdf --docs .\knowledge-store\PlantUml-01.pdf --ask "Key sequence diagram notations?"
+```powershell
+# Index specific PDFs and ask a question
+python .\iconix.py --docs .\knowledge-store\Iconix-01.pdf .\knowledge-store\PlantUml-01.pdf --ask "What is a robustness diagram?"
 
-   # Full rebuild from scratch
-   python .\iconix.py --rebuild --docs ".\knowledge-store\*.pdf" --ask "Can you give me an example in PlantUML depicting some customer CRUD operations?"
-   ```
+# Use a wildcard for all PDFs
+python .\iconix.py --docs ".\knowledge-store\*.pdf" --ask "Summarize PlantUML"
+
+# Reindex a specific file after changes
+python .\iconix.py --reindex .\knowledge-store\PlantUml-01.pdf --docs .\knowledge-store\PlantUml-01.pdf --ask "Key sequence diagram notations?"
+
+# Full rebuild from scratch
+python .\iconix.py --rebuild --docs ".\knowledge-store\*.pdf" --ask "Give an example PlantUML diagram for customer CRUD operations"
+```
+
+### UI Mode (interactive Gradio interface)
+
+```powershell
+# Launch the Gradio app (default host: 0.0.0.0, port: 7860)
+python .\iconix.py --docs ".\knowledge-store\*.pdf" --ui
+
+# Rebuild index and launch UI
+python .\iconix.py --rebuild --docs ".\knowledge-store\*.pdf" --ui
+```
+
+Open the browser at: [http://localhost:7860](http://localhost:7860)
 
 ---
 
@@ -57,10 +90,10 @@ Use the included PowerShell script to completely reset the Python environment an
 
 This script:
 
-* Deletes the existing virtual environment.
-* Recreates it.
-* Upgrades pip.
-* Installs dependencies from `requirements.txt`.
+* Deletes the existing virtual environment
+* Recreates it
+* Upgrades pip
+* Installs dependencies from `requirements.txt`
 
 ---
 
@@ -68,28 +101,26 @@ This script:
 
 ### Managing telemetry and console warnings
 
-* Disable Chroma telemetry (to silence `capture()` errors):
+Disable Chroma telemetry (to silence `capture()` errors):
 
-  ```powershell
-  $env:CHROMA_TELEMETRY = "false"
-  ```
+```powershell
+$env:CHROMA_TELEMETRY = "false"
+```
 
-  Or via Python:
+Or via Python:
 
-  ```python
-  from chromadb.config import Settings
-  Chroma(..., client_settings=Settings(anonymized_telemetry=False))
-  ```
+```python
+from chromadb.config import Settings
+Chroma(..., client_settings=Settings(anonymized_telemetry=False))
+```
 
 ### Applicable Chroma config settings
 
-* Set `persist_directory` when creating `Chroma` to enable automatic persistence.
-* Use stable IDs to avoid re-embedding unchanged chunks.
-* Purge specific documents before re-ingesting with `--reindex`.
+* `persist_directory` is set when creating `Chroma` to enable automatic persistence
+* Stable chunk IDs avoid re-embedding unchanged text
+* Purge specific documents before re-ingesting with `--reindex`
 
 ### Logging levels
-
-Reduce noise from libraries:
 
 ```python
 import logging
@@ -97,15 +128,4 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("chromadb").setLevel(logging.WARNING)
 logging.getLogger("langchain").setLevel(logging.WARNING)
 ```
-
----
-
-## Areas for Improvement
-
-* **Citations**: Include file and page references in responses.
-* **Retriever tuning**: Experiment with higher `k` values or rerankers for improved context quality.
-* **Prompt refinement**: Adjust multi-query prompt for different retrieval behaviors.
-* **Batch querying**: Add a `query.py` to allow multiple interactive queries without re-ingesting.
-* **Loader flexibility**: Switch between `PyPDFLoader` (lightweight) and `UnstructuredPDFLoader` (rich parsing) as needed.
-
 
