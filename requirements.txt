@@ -4,16 +4,15 @@ langchain-community==0.2.12
 langchain-ollama==0.1.1
 langchain-text-splitters==0.2.2
 
-# vector db
+# vector db (LangChain → Chroma)
 langchain-chroma>=0.1.1
-chromadb==0.5.5
+# chromadb  ← omit the hard pin so langchain-chroma can choose a compatible version
 
 # loaders
 pypdf>=4,<5
 
-# OPTIONAL: 'unstructured' is powerful but heavy on Windows due to native deps.
-# If you want it later:
-# unstructured[all-docs]==0.15.13
+# UI
+gradio==5.42.0
 
 # embeddings via Ollama
 ollama>=0.1.0
