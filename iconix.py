@@ -24,7 +24,7 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s:%(message)s")
 DEFAULT_DOCS = [
     "./knowledge-store/Iconix-01.pdf",
     "./knowledge-store/PlantUml-01.pdf",
-    "./docs/*.md",
+    "./knowledge-store/*.md",
 ]
 MODEL_NAME = "llama3.2"
 EMBEDDING_MODEL = "nomic-embed-text"

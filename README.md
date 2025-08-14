@@ -2,7 +2,7 @@
 
 A minimal Retrieval-Augmented Generation (RAG) pipeline that:
 
-* Loads one or more PDF documents
+* Loads one or more PDF and Markdown documents
 * Indexes them into a Chroma vector store using Ollama embeddings
 * Answers questions using a local LLM (e.g., `llama3.2`) via LangChain
 * Supports **CLI mode** and **interactive Gradio UI mode**
@@ -53,27 +53,33 @@ pip install -r requirements.txt
 ### CLI Mode (original behavior)
 
 ```powershell
-# Index specific PDFs and ask a question
-python .\iconix.py --docs .\knowledge-store\Iconix-01.pdf .\knowledge-store\PlantUml-01.pdf --ask "What is a robustness diagram?"
+# Index specific files (PDFs and/or Markdown) and ask a question
+python .\iconix.py --docs .\knowledge-store\Iconix-01.pdf .\knowledge-store\PlantUml-01.pdf .\docs\how-it-works.md --ask "What is a robustness diagram?"
 
-# Use a wildcard for all PDFs
-python .\iconix.py --docs ".\knowledge-store\*.pdf" --ask "Summarize PlantUML"
+# Use wildcards for PDFs and Markdown
+python .\iconix.py --docs ".\knowledge-store\*.pdf" ".\knowledge-store\*.md" --ask "Summarize PlantUML"
 
-# Reindex a specific file after changes
+# Reindex a specific file after changes (PDF or Markdown)
 python .\iconix.py --reindex .\knowledge-store\PlantUml-01.pdf --docs .\knowledge-store\PlantUml-01.pdf --ask "Key sequence diagram notations?"
+# or
+python .\iconix.py --reindex .\knowledge-store\notes.md --docs .\knowledge-store\notes.md --ask "What changed in the notes?"
 
 # Full rebuild from scratch
-python .\iconix.py --rebuild --docs ".\knowledge-store\*.pdf" --ask "Give an example PlantUML diagram for customer CRUD operations"
+python .\iconix.py --rebuild --docs ".\knowledge-store\*.pdf" ".\knowledge-store\*.md" --ask "Give an example PlantUML diagram for customer CRUD operations"
 ```
 
 ### UI Mode (interactive Gradio interface)
 
 ```powershell
 # Launch the Gradio app (default host: 0.0.0.0, port: 7860)
-python .\iconix.py --docs ".\knowledge-store\*.pdf" --ui
+python .\iconix.py --docs ".\knowledge-store\*.pdf" ".\knowledge-store\*.md" --ui
 
 # Rebuild index and launch UI
-python .\iconix.py --rebuild --docs ".\knowledge-store\*.pdf" --ui
+python .\iconix.py --rebuild --docs ".\knowledge-store\*.pdf" ".\knowledge-store\*.md" --ui
+
+### Markdown support
+
+The script now ingests `.md` and `.markdown` files (via LangChain's `TextLoader`) alongside PDFs. Each Markdown file is treated as a single document and split into chunks using the same splitter as PDFs. Use file paths or globs like `".\knowledge-store\*.md"`.
 ```
 
 Open the browser at: [http://localhost:7860](http://localhost:7860)
