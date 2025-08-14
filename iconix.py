@@ -6,7 +6,7 @@ import logging
 import argparse
 from typing import List, Tuple
 
-from langchain_community.document_loaders import PyPDFLoader
+from langchain_community.document_loaders import PyPDFLoader, TextLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_chroma import Chroma  # UPDATED: use langchain-chroma
 from langchain_ollama import OllamaEmbeddings, ChatOllama
@@ -24,6 +24,7 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s:%(message)s")
 DEFAULT_DOCS = [
     "./knowledge-store/Iconix-01.pdf",
     "./knowledge-store/PlantUml-01.pdf",
+    "./docs/*.md",
 ]
 MODEL_NAME = "llama3.2"
 EMBEDDING_MODEL = "nomic-embed-text"
@@ -38,11 +39,12 @@ def resolve_input_paths(inputs: List[str]) -> List[str]:
     """Expand globs & keep unique files in a stable order."""
     seen = set()
     out = []
+    supported_extensions = (".pdf", ".md", ".markdown")
     for item in inputs:
         expanded = glob.glob(item) if any(c in item for c in "*?[]") else [item]
         for p in expanded:
             p = os.path.normpath(p)
-            if os.path.isfile(p) and p.lower().endswith(".pdf") and p not in seen:
+            if os.path.isfile(p) and p.lower().endswith(supported_extensions) and p not in seen:
                 seen.add(p)
                 out.append(p)
     return out
@@ -57,7 +59,7 @@ def pull_model_if_needed(name: str):
 
 
 def chunk_id(d: Document) -> str:
-    """Stable ID: full source path + page + short hash of content."""
+    """Stable ID: full source path + page/section + short hash of content."""
     src = d.metadata.get("source", "unknown")
     page = str(d.metadata.get("page", ""))
     h = hashlib.sha1(d.page_content.encode("utf-8")).hexdigest()[:16]
@@ -67,6 +69,26 @@ def chunk_id(d: Document) -> str:
 # ---------------------------
 # Ingest & Index
 # ---------------------------
+def ingest_markdown_files(paths: List[str]) -> List[Document]:
+    """Load content from multiple markdown files; skip missing ones with a warning."""
+    all_docs: List[Document] = []
+    for p in paths:
+        if not os.path.exists(p):
+            logging.warning(f"Markdown file not found (skipping): {p}")
+            continue
+        try:
+            loader = TextLoader(p, encoding="utf-8")
+            docs = loader.load()
+            # Add page metadata for consistency with PDF format
+            for doc in docs:
+                doc.metadata["page"] = 0  # Markdown files don't have pages
+            logging.info(f"Loaded {len(docs)} document(s) from {os.path.basename(p)}.")
+            all_docs.extend(docs)
+        except Exception as e:
+            logging.warning(f"Failed to load {p}: {e}")
+    return all_docs
+
+
 def ingest_pdfs(paths: List[str]) -> List[Document]:
     """Load pages from multiple PDFs; skip missing ones with a warning."""
     all_docs: List[Document] = []
@@ -82,6 +104,32 @@ def ingest_pdfs(paths: List[str]) -> List[Document]:
         logging.error("No PDFs were loaded. Nothing to ingest.")
     else:
         logging.info(f"Total pages loaded across PDFs: {len(all_docs)}")
+    return all_docs
+
+
+def ingest_documents(paths: List[str]) -> List[Document]:
+    """Load documents from multiple files (PDFs and markdown); skip missing ones with a warning."""
+    all_docs: List[Document] = []
+    
+    # Separate PDF and markdown files
+    pdf_files = [p for p in paths if p.lower().endswith(".pdf")]
+    markdown_files = [p for p in paths if p.lower().endswith((".md", ".markdown"))]
+    
+    # Load PDFs
+    if pdf_files:
+        pdf_docs = ingest_pdfs(pdf_files)
+        all_docs.extend(pdf_docs)
+    
+    # Load markdown files
+    if markdown_files:
+        md_docs = ingest_markdown_files(markdown_files)
+        all_docs.extend(md_docs)
+    
+    if not all_docs:
+        logging.error("No documents were loaded. Nothing to ingest.")
+    else:
+        logging.info(f"Total documents loaded: {len(all_docs)} from {len(pdf_files)} PDF(s) and {len(markdown_files)} markdown file(s)")
+    
     return all_docs
 
 
@@ -132,7 +180,7 @@ def add_chunks_dedup(vector_db: Chroma, chunks: List[Document]) -> Tuple[int, in
 
 
 def purge_source(vector_db, source_path: str):
-    """Remove all chunks that came from a given PDF (handles path variants)."""
+    """Remove all chunks that came from a given file (handles path variants)."""
     import os
 
     coll = vector_db._collection  # low-level chromadb.Collection
@@ -230,7 +278,7 @@ def create_chain(retriever, llm: ChatOllama):
 def build_chain(args):
     """
     Build and return a ready-to-use RAG chain based on CLI args.
-    Performs (optional) rebuild/reindex, ingests PDFs, and prepares the chain.
+    Performs (optional) rebuild/reindex, ingests documents, and prepares the chain.
     """
     # Resolve input files
     docs_to_ingest = resolve_input_paths(args.docs)
@@ -254,7 +302,7 @@ def build_chain(args):
             purge_source(vector_db, p)
 
     # Ingest & index
-    data = ingest_pdfs(docs_to_ingest)
+    data = ingest_documents(docs_to_ingest)
     if data:
         chunks = split_documents(data)
         add_chunks_dedup(vector_db, chunks)
@@ -275,13 +323,13 @@ def main():
         "--docs",
         nargs="+",
         default=DEFAULT_DOCS,
-        help="PDF files or globs to ingest (e.g. ./knowledge-store/*.pdf)",
+        help="PDF/Markdown files or globs to ingest (e.g. ./knowledge-store/*.pdf ./docs/*.md)",
     )
     parser.add_argument(
         "--reindex",
         nargs="*",
         default=[],
-        help="Specific PDF(s) to purge and reindex (path/glob).",
+        help="Specific file(s) to purge and reindex (path/glob).",
     )
     parser.add_argument(
         "--rebuild",
@@ -344,7 +392,7 @@ def main():
             gr.Markdown("# Iconix RAG — Ask your documents")
             question = gr.Textbox(
                 label="Your question",
-                placeholder="Ask something about your PDFs…",
+                placeholder="Ask something about your documents…",
                 lines=2,
                 autofocus=True,
             )
@@ -355,7 +403,7 @@ def main():
             question.submit(fn=answer, inputs=question, outputs=output)
 
             gr.Markdown(
-                "Tip: If you changed your PDFs, restart with `--rebuild` or use `--reindex path/to/file.pdf`."
+                "Tip: If you changed your documents, restart with `--rebuild` or use `--reindex path/to/file.pdf`."
             )
 
         demo.queue().launch(
