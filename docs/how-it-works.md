@@ -231,3 +231,55 @@ python iconix.py --reindex "./knowledge-store/PlantUml-01.pdf" --ask "How do I m
 * **Persisted Chroma**: you don’t need to re-embed every run.
 
 If you want, I can annotate this file with inline comments or tailor chunk sizes/`k` values for your PDFs.
+
+# What happens to PDF Images?
+
+Images in PDF documents are ignored**. Here's what happens:
+
+## Image Handling in the Current Implementation
+
+The code uses **`PyPDFLoader`** from LangChain to load PDF files:
+
+````python
+def ingest_pdfs(paths: List[str]) -> List[Document]:
+    for p in paths:
+        loader = PyPDFLoader(p)
+        docs = loader.load()  # each page gets metadata={"source": path, "page": n}
+````
+
+### What PyPDFLoader Does
+- **Text extraction only**: It extracts text content from each PDF page
+- **Images are skipped**: No image data is captured or processed
+- **Text-based chunks**: The resulting documents only contain the textual content, which gets split into 1200-character chunks
+
+### Why Images Are Ignored
+1. **Vector embeddings**: The system uses `nomic-embed-text` embeddings, which only work with text
+2. **Text splitter**: The `RecursiveCharacterTextSplitter` operates on text content only
+3. **No multimodal support**: The current LLM (`llama3.2`) and retrieval pipeline aren't set up for image understanding
+
+## Potential Solutions
+
+If you need to handle images, you'd need to modify the system:
+
+### Option 1: Extract Text from Images (OCR)
+````python
+# Add OCR capability to extract text from images
+from PIL import Image
+import pytesseract
+
+# Process images within PDFs and extract text
+````
+
+### Option 2: Multimodal Embeddings
+````python
+# Use multimodal embeddings that can handle both text and images
+# Switch to a model like CLIP or similar
+````
+
+### Option 3: Image Description
+````python
+# Use a vision model to generate text descriptions of images
+# Then embed those descriptions as additional context
+````
+
+Currently, any diagrams, charts, or images in your PDFs that contain important information will be completely missed by the RAG system.
